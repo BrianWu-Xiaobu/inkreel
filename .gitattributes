@@ -1,0 +1,7 @@
+* text=auto
+studio/** -text
+examples/** -text
+*.bin binary
+*.mp4 binary
+*.m4a binary
+*.png binary

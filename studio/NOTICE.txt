@@ -1,0 +1,19 @@
+INKREEL · 中文到英文的离线翻译
+Helsinki-NLP OPUS-MT zh-en by the Helsinki-NLP team (University of Helsinki), converted to quantized ONNX by Xenova. Model files unchanged. Application adds source segmentation, speaker labels, style variants and project-specific dialogue.
+https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
+https://huggingface.co/Xenova/opus-mt-zh-en/tree/39d480d52a9ea3065a1f117adfe4dbc55de10e6f
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Transformers.js 3.8.1, Hugging Face, Apache-2.0 https://github.com/huggingface/transformers.js
+ONNX Runtime Web, Microsoft Corporation, MIT https://github.com/microsoft/onnxruntime
+
+Additional browser models, used locally and distributed unmodified
+Whisper tiny, OpenAI, converted by Xenova
+https://huggingface.co/Xenova/whisper-tiny/tree/5332fcc35e32a33b86612b9a57a89be7906102b1
+all-MiniLM-L6-v2, Sentence Transformers, converted by Xenova
+https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9
+ResNet-18, Microsoft, converted by Xenova
+https://huggingface.co/Xenova/resnet-18/tree/549a3007ab1a7a2a4d3af94c287ebbb27f8f65c5
+KittenTTS nano 0.1, KittenML, converted by onnx-community
+https://huggingface.co/onnx-community/kitten-tts-nano-0.1-ONNX/tree/2aa48850b3c619a1214a1013ebce9e181548c358
+Phonemizer.js 1.2.1 (Xenova), including eSpeak NG, https://github.com/xenova/phonemizer.js and https://github.com/espeak-ng/espeak-ng
+WebM Muxer 5.1.4, Vanilagy, MIT, https://github.com/Vanilagy/webm-muxer

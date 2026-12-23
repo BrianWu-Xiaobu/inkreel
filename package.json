@@ -1,0 +1,17 @@
+{
+  "name": "inkreel",
+  "version": "2.0.0-demo.1",
+  "description": "INKREEL 仿真人短剧制作工作台 · 零点回声本地演示",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8217 --bind 127.0.0.1 --directory studio",
+    "build": "node scripts/bundle.cjs",
+    "test": "npm run build && node scripts/smoke.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

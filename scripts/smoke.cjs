@@ -1,0 +1,62 @@
+// Run the bundled local demo with networking disabled; shorten demo timers only.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const path=require('node:path')
+const {pathToFileURL}=require('node:url')
+async function main(){
+ const browser=await chromium.launch({channel:'chrome',headless:true})
+ try{
+ const page=await browser.newPage({viewport:{width:1440,height:960},acceptDownloads:true})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(String(e)))
+ await page.context().setOffline(true)
+ await page.goto(pathToFileURL(path.resolve(__dirname,'../build/INKREEL-2.0-零点回声-本地演示.html')).href)
+ const click=async key=>page.locator('dialog[open] [data-a="'+key+'"],body:not(:has(dialog[open])) [data-a="'+key+'"]').first().click({timeout:5000})
+ const at=async key=>page.waitForSelector('.stageBody[data-node="'+key+'"]',{timeout:30000})
+ const speed=()=>page.evaluate(()=>Object.keys(duration).forEach(k=>duration[k]=k==='docs'?900:120))
+ await speed()
+ for(const kind of ['zh','en','video']){
+ await click('sample:'+kind)
+ assert.equal(await page.locator('.stops input').count(),kind==='en'?2:3)
+ if(kind==='en')await page.uncheck('[value=board]')
+ await click('start')
+ await at(kind==='en'?'roles':'script')
+ if(kind!=='en'){await click('compare');await click('close');await click('pass');await at('roles')}
+ await click('pass')
+ if(kind!=='en'){await at('board');await click('grid:2');await click('close');await click('pass')}
+ await at('decide')
+ await click('playposter')
+ await page.waitForFunction(()=>document.querySelector('video').currentTime>0)
+ assert.equal(await page.locator('video').evaluate(v=>v.duration),60)
+ if(kind!=='video'){await click('home');continue}
+ await click('next')
+ await page.waitForFunction(()=>p.completed===2&&p.node==='decide')
+ await click('cancel')
+ await page.reload()
+ await speed()
+ await click('works')
+ await page.locator('.project').filter({hasText:'中文原剧'}).first().click()
+ await at('decide')
+ await click('bulk')
+ await at('docs')
+ assert.equal(await page.locator('[data-a="pdf:0"]').count(),0)
+ await at('final')
+ await click('ep:5');await click('reject')
+ await page.check('#fail');await click('submit')
+ await page.waitForSelector('.exception')
+ assert.equal(await page.locator('[data-a=approve]').count(),0)
+ await click('reject');await click('submit');await at('final')
+ const download=page.waitForEvent('download')
+ await click('approve')
+ assert.equal(await(await download).failure(),null)
+ await at('done');await click('home')
+ }
+ await page.setViewportSize({width:390,height:844})
+ await click('sample:mixed');await click('start');await at('mixed')
+ assert.equal(await page.locator('.episodes button:disabled').count(),29)
+ assert.equal(await page.evaluate(()=>document.body.scrollWidth),390)
+ assert.deepEqual(errors,[])
+ console.log('PASS · three demo branches, playback, skip review, resume, repair gate, download, missing episodes')
+ }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,0 +1,20 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+*.log
+*.building
+__pycache__/
+*.pyc
+/build/
+/test-results/
+/playwright-report/
+
+# Earlier local archives and the separate agent-workshop checkout
+/INKREEL/
+/agent-workshop/
+/设计稿/
+/INKREEL-投资人演示.html
+/INKREEL 2.0 前端交接.md
+/INKREEL 2.0 试点推进与验收.md
+/烬海龙誓-第01集-弃盟-上传测试.txt
