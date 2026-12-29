@@ -57,12 +57,16 @@ async function work(q){
  const k=q.node
  if(q.demo||q.mixed)return
  if(k==='translate'){
- const names=new Map(),rows=[]
- for(const line of sourceRows(q)){
- updateJob(q,'正在改编英文对白 · '+(rows.length+1)+' / '+sourceRows(q).length)
+ const names=new Map(),rows=[],src=sourceRows(q)
+ for(const l of src){const m=matchChineseSpeaker(l);if(m)speakerLabel(m[1].trim(),names)}
+ for(const line of src){
+ updateJob(q,'正在改编英文对白 · '+(rows.length+1)+' / '+src.length)
  rows.push(await adaptRow(line,names))
  }
  q.dialogue=rows;renderEnglish(q)
+ }
+ if(k==='repair'&&!q.fail){
+ for(const step of [7,8,10,11,14,15])if(q.inputs[step])await makeStep(q,step)
  }
  const stages={speech:[1],parse:[2],rewrite:[4],cast:[7],look:[8],shots:[10],grid:[11],join:[14,15]}
  for(const step of stages[k]||[])await makeStep(q,step)
@@ -74,11 +78,18 @@ async function recognize(files){
  const video=f.type.startsWith('video/')||/\.(mp4|mov|webm)$/i.test(f.name),image=f.type.startsWith('image/')
  if(!video&&!image&&!/\.(txt|md|srt)$/i.test(f.name))throw Error('请上传视频、图片或 TXT、MD、SRT 剧本')
  if(!f.size)throw Error('文件为空')
- if(!video&&!image){const t=(await f.text()).trim();if(!t)throw Error('剧本内容为空');texts.push(t)}
+ if(!video&&!image){
+  const raw=(await f.text()).replace(/^\ufeff/,'').trim()
+  const isSrt=/\.srt$/i.test(f.name)||srtTimeRe.test(raw)
+  const t=isSrt?parseSrt(raw):raw
+  if(!t||!cleanScriptRows(t).length)throw Error('剧本内容为空')
+  texts.push(t)
+ }
  refs.push({key:await storeFile(f),name:f.name,video,image})
  }
  const text=texts.join('\n'),videos=refs.filter(f=>f.video)
- const kind=text?((text.match(/[\u3400-\u9fff]/g)||[]).length*3<(text.match(/[a-z]/gi)||[]).length?'en':'zh'):videos.length?'video':'images'
+ const language=t=>(t.match(/[\u3400-\u9fff]/g)||[]).length*3<(t.match(/[a-z]/gi)||[]).length?'en':'zh'
+ const kind=text?language(text):videos.length?'video':'images'
  const norm=t=>t.replace(/\s/g,'')
  let mixed=text&&norm(text)===norm(dragonScript)
  if(!text&&videos.length===1){
@@ -88,6 +99,11 @@ async function recognize(files){
  const q=fresh(mixed?'mixed':kind,false)
  Object.assign(q,{refs,text,hasVideo:!!videos.length})
  if(!mixed)q.title=(text.match(/《([^》\n]+)》/)?.[1]||files[0].name.replace(/\.[^.]+$/,'')).slice(0,52)
- if(kind==='en')q.en=text
+ if(kind==='en')q.en=cleanScriptRows(text,false).join('\n')
+ if(!mixed&&texts.length>1&&new Set(texts.map(language)).size>1){
+  q.alternatives={zh:[],en:[]}
+  texts.forEach((t,i)=>q.alternatives[language(t)].push(t))
+  q.needsSource=true
+ }
  return q
 }

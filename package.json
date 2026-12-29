@@ -4,9 +4,9 @@
   "description": "INKREEL 仿真人短剧制作工作台 · 零点回声本地演示",
   "private": true,
   "scripts": {
-    "start": "python3 -m http.server 8217 --bind 127.0.0.1 --directory studio",
+    "start": "python3 scripts/serve.py",
     "build": "node scripts/bundle.cjs",
-    "test": "npm run build && node scripts/smoke.cjs"
+    "test": "npm run build && node scripts/smoke.cjs && node scripts/portal-smoke.cjs"
   },
   "engines": {
     "node": ">=22"

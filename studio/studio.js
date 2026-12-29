@@ -16,7 +16,7 @@ const pairs=[
 ['林夏　你还记得我把这块表给你的时候，说了什么吗？','MIA: Remember what I told you when I gave you this watch?'],
 ['周远　要是迷路了，就跟着它走。','EVAN: If you get lost, follow the ticking.']]
 const enDemo=pairs.map(a=>a[1]).join('\n'),zhDemo=pairs.map(a=>a[0]).join('\n')
-const types={video:'中文原剧',zh:'中文剧本',en:'英文剧本',images:'参考图',mixed:'混合素材'}
+const types={idea:'原创故事',video:'中文原剧',zh:'中文剧本',en:'英文剧本',images:'参考图',mixed:'混合素材'}
 const stages=['原片解析','英文改编','视觉重构','分镜制作','视频生成','成片交付']
 const tasks={
  speech:[0,'正在转写原剧对白','原声转写','从视频中提取人声，识别说话人，并标记每句对白的起止时间。'],
@@ -35,7 +35,9 @@ const tasks={
  join:[4,'正在拼接第 01 集','视频合成','拼接 6 段视频，添加并校验英文字幕。'],
  decide:[4,'本集已完成，继续制作吗？','首集复核','每集 60 秒　·　已校验画面、原声与英文字幕'],
  batch:[4,'正在制作','分集制作','沿用已确认的角色和场景，逐集制作。'],
+ mixdown:[4,'正在同步英文配音','英文配音与混音','核对角色对白、环境声与音量。'],
  subs:[4,'正在校验字幕','字幕对齐','根据视频原声逐句对齐，核对断句、时间码和字幕遮挡。'],
+ compose:[4,'正在合成本集','分集合成','合成竖屏画面、英文对白与字幕。'],
  qa:[4,'正在检查整剧质量','成片质量检查','AI 正在逐集检查音画同步、字幕时间和跨集剧情衔接。'],
  promo:[5,'正在制作封面与简介','发行物料','正在核对剧名、封面、简介和发行标签。'],
  docs:[5,'正在生成交付文件','版权资料整理','12 集成片已完成。两份文件生成后，将自动进入整剧验收。'],
@@ -43,34 +45,49 @@ const tasks={
  mixed:[4,'已匹配《烬海龙誓》第 01 集','素材核对','仅有 1 集成片，另 29 集为规划。整剧暂不可验收。'],
  repair:[4,'正在返修选中片段','片段返修','只处理所选内容，其余片段保持不变。']
 }
-let screen='home',p,tab='制作',list=[],notice,adding=false
+let screen='home',p,list=[],notice,adding=false,dirty=false
 const checks={script:'英文剧本',roles:'角色与音色',board:'分镜包'}
 const pathFor=q=>q.mixed?['mixed']:Object.keys(tasks).filter(k=>{
  if(k==='mixed'||k==='repair')return false
+ if(!q.demo&&(tasks[k][0]===5||['batch','mixdown','subs','compose','qa'].includes(k)))return false
  if(tasks[k][0]===0)return q.kind==='video'
  if(tasks[k][0]===1&&(['en','images'].includes(q.kind)||q.silent))return false
  if(['rewrite','recheck'].includes(k))return q.risk
  return true
 })
 const stageKeys=q=>q.mixed?[0,2,4,5]:[...new Set(pathFor(q).map(k=>tasks[k][0]))]
-const duration={speech:6100,parse:3900,audit:4800,rewrite:3600,recheck:2400,translate:5000,cast:4700,look:5400,shots:6500,grid:6500,join:6500,batch:2200,subs:1500,qa:5000,promo:5000,docs:8000,repair:4000}
+const duration={speech:6100,parse:3900,audit:4800,rewrite:3600,recheck:2400,translate:5000,cast:4700,look:5400,shots:6500,grid:6500,join:6500,batch:1250,mixdown:950,subs:900,compose:850,qa:5000,promo:5000,docs:8000,repair:4000}
 function fresh(kind,demo=true){
  const mixed=kind==='mixed'
- return {id:uid(),kind,mixed,demo:demo&&!mixed,title:mixed?'烬海龙誓':'零点回声',v:1,refs:[],inputs:{},history:[],versions:[],stops:Object.keys(checks).filter(k=>k!=='script'||['zh','video'].includes(kind)),text:demo?kind==='en'?enDemo:mixed?dragonScript:zhDemo:'',en:demo&&!mixed?enDemo:'',risk:demo,completed:mixed?1:0,total:mixed?30:demo?12:1,start:0,end:60,style:'仿真人',episode:1,range:'首集前 60 秒'}
+ return {id:uid(),kind,mixed,demo:demo&&!mixed,title:mixed?'烬海龙誓':'零点回声',v:1,refs:[],inputs:{},history:[],versions:[],stops:Object.keys(checks).filter(k=>k!=='script'||['zh','video','idea'].includes(kind)),text:demo?kind==='en'?enDemo:mixed?dragonScript:zhDemo:'',en:demo&&!mixed?enDemo:'',risk:demo,completed:mixed?1:0,total:mixed?30:demo?12:1,start:0,end:60,style:'仿真人',episode:1,range:'首集前 60 秒'}
 }
 const log=(q,title,info='',who='系统')=>q.history.unshift({title,info,time:new Date().toLocaleString('zh-CN'),v:q.v,who,node:q.node})
-async function save(q){q.updated=Date.now();if(!list.includes(q))list.unshift(q);await db('projects','put',q,q.id)}
+async function save(q){
+ q.updated=Date.now()
+ if(!list.includes(q))list.unshift(q)
+ // Object URLs belong to this document. Recreate subtitle URLs on resume.
+ const {subUrl,...snapshot}=q
+ await db('projects','put',snapshot,q.id)
+}
 const pendingTask=q=>['wait','issue','error'].includes(q.status)
 function next(q){
  const k=q.node
  if(k==='docs')q.episode=1
  if(k==='join'){q.completed=q.episode=1;return 'decide'}
- if(k==='subs'){q.episode=++q.completed;return q.completed===q.total?'qa':q.bulk?'batch':'decide'}
+ if(k==='compose'){q.episode=++q.completed;return q.completed===q.total?'qa':q.bulk?'batch':'decide'}
  if(k==='repair')return q.returnTo
  return pathFor(q)[pathFor(q).indexOf(k)+1]
 }
-function redraw(q){if(p===q&&screen==='studio'&&!dialog.open)render();else if(screen==='works')render()}
+function redraw(q){
+ if(!['studio','setup','works','projects'].includes(screen)){refreshRecent();return}
+ if(['works','projects'].includes(screen)&&!dialog.open)return personalUI.refresh()
+ if((p===q&&screen==='studio')||['works','projects'].includes(screen)){
+  if(dialog.open)dirty=true;else{dirty=false;render()}
+ }
+}
 async function enter(q,k,force=false){
+ q.reviewPending=q.node==='repair'&&q.returnTo===k
+ if(!q.reviewPending&&k!=='repair')q.change=''
  q.node=k;q.status=k==='done'?'done':force||['decide','final','mixed'].includes(k)||q.stops.includes(k)?'wait':'run'
  q.error='';q.since=Date.now();q.until=q.since+(duration[k]||1850)
  if(k==='repair'&&q.fail)q.until=q.since+2300
@@ -88,7 +105,7 @@ async function processTask(q){
  if(node==='repair'&&q.fail){
  q.status='issue';q.fail=false;log(q,'自修一次未通过','仅当前片段暂停');await save(q);redraw(q);return
  }
- log(q,tasks[node][2]+'完成',node==='subs'?'第 '+(q.completed+1)+' 集':tasks[node][3])
+ log(q,tasks[node][2]+'完成',node==='compose'?'第 '+(q.completed+1)+' 集':tasks[node][3])
  active.delete(q.id);runningJobs.delete(q.id)
  await enter(q,next(q),node==='repair')
  }catch(e){console.error(e);q.status='error';q.error=e.message;log(q,'任务暂停',q.error);await save(q);redraw(q)}
@@ -98,17 +115,30 @@ const progress=q=>Math.min(98,Math.max(1,Math.round(100*(Date.now()-q.since)/(q.
 const currentStage=q=>tasks[q.node==='repair'?q.returnTo:q.node][0]
 const stageName=(q,i)=>i===1&&q.kind==='video'?'剧本改编':stages[i]
 const stateLabel=q=>q.status==='error'?'执行暂停':q.status==='issue'?'片段待返修':q.node==='docs'?'文件生成中':q.node==='done'?'已验收':q.node==='mixed'?'缺 29 集':q.node==='final'?'待本人验收':q.node==='decide'?q.demo?'待决定后续集数':'预演完成':q.status==='wait'?'待确认 · '+checks[q.node]:tasks[q.node][2]+'中'
+const pauseAll=()=>{window.speechSynthesis?.cancel();all('video,audio').forEach(m=>m.pause())}
 function go(to,project=null){
  if(dialog.open)dismiss(false)
- document.querySelectorAll('video').forEach(v=>v.pause())
- p=project;screen=to;render();window.scrollTo(0,0)
+ if(screen==='tool'||screen==='records')toolUI.leave()
+ workspaceUI.reset();personalUI.reset()
+ document.body.classList.remove('mobile-menu')
+ pauseAll();p=project;screen=to;dirty=false;render();window.scrollTo(0,0)
 }
 function toast(t){const el=$('#toast');(dialog.open?dialog:document.body).append(el);el.textContent=t;clearTimeout(notice);notice=setTimeout(()=>el.textContent='',3500)}
 function dismiss(refresh=true){
- speechSynthesis.cancel();document.body.append($('#toast'));dialog.close();dialog.innerHTML=''
- if(refresh&&screen==='studio'&&$('.stageBody')?.dataset.node!==p.node)render()
+ window.speechSynthesis?.cancel();dialog.querySelectorAll('video,audio').forEach(m=>m.pause())
+ document.body.append($('#toast'));dialog.close();dialog.innerHTML=''
+ const sb=$('.stageBody')
+ if(refresh&&(dirty||(screen==='studio'&&(sb?.dataset.node!==p.node||sb?.dataset.status!==p.status)))){dirty=false;render()}
 }
 function pop(title,body,cls=''){
- dialog.className=cls;dialog.innerHTML='<header><h2>'+esc(title)+'</h2>'+btn('close','关闭')+'</header>'+body
- if(!dialog.open)dialog.showModal();dialog.scrollTop=0
+ pauseAll()
+ document.body.append($('#toast'))
+ dialog.setAttribute('aria-label',title)
+ dialog.className=cls
+ const full=dialog.classList.contains('rv')
+ dialog.innerHTML=full?body:'<header><h2>'+esc(title)+'</h2>'+btn('close','关闭')+'</header>'+body
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
+ if(full)dialog.querySelector('[data-a=close]')?.focus({preventScroll:true})
+ else if(!dialog.contains(document.activeElement))dialog.querySelector('button')?.focus({preventScroll:true})
 }
