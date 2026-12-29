@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="studio/art/614ae84a2b17601b.png" alt="INKREEL 标志" width="210">
+<img src="docs/images/inkreel-icon.png" alt="INKREEL 标志" width="112">
 
 # INKREEL · 英文短剧预演工作台
 
